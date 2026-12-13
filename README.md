@@ -21,5 +21,6 @@ Java, JDBC, SQLite, HTML, CSS, Java built-in HTTP server
 3. Run `WebApp.java`
 4. Open http://localhost:8080
 
-## Screenshots
+## Screenshots## Screenshots
 ![Home page](screenshots/home.png)
+![Edit page](screenshots/edit.png)
