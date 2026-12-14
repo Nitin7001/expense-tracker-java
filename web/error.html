@@ -7,15 +7,19 @@
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
-    <h1><a href="/">&#128176; Expense Tracker</a></h1>
-</header>
+<div class="layout">
+    <aside class="side">
+        <h1 class="brand">Expense Tracker</h1>
+        <a class="nav active" href="/">Dashboard</a>
+    </aside>
 
-<main>
-    <div class="card error">
-        <p>{{message}}</p>
-        <p><a href="/">&larr; Go back</a></p>
-    </div>
-</main>
+    <main class="main">
+        <section class="card error">
+            <h2>Something went wrong</h2>
+            <p>{{message}}</p>
+            <p><a class="btn small ghost" href="/">&larr; Go back</a></p>
+        </section>
+    </main>
+</div>
 </body>
 </html>

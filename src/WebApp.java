@@ -8,12 +8,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.format.TextStyle;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class WebApp {
     static final ExpenseDAO dao = new ExpenseDAO();
+    static final String[] COLORS = {"#22d3ee", "#a78bfa", "#fbbf24", "#f472b6", "#4ade80", "#fb923c"};
 
     public static void main(String[] args) throws IOException {
         Database.init();
@@ -36,25 +38,40 @@ public class WebApp {
             return;
         }
         try {
-            String month = LocalDate.now().toString().substring(0, 7);
+            LocalDate now = LocalDate.now();
+            String monthKey = now.toString().substring(0, 7);
+            String monthName = now.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + now.getYear();
+
+            // Category bars: widths are relative to the biggest category
+            Map<String, Double> totals = dao.totalByCategory();
+            double max = 0;
+            for (double v : totals.values()) max = Math.max(max, v);
 
             StringBuilder cats = new StringBuilder();
-            for (Map.Entry<String, Double> c : dao.totalByCategory().entrySet()) {
-                cats.append("<li><span>").append(esc(c.getKey())).append("</span><strong>&#8377;")
-                        .append(String.format("%.2f", c.getValue())).append("</strong></li>");
+            int i = 0;
+            for (Map.Entry<String, Double> c : totals.entrySet()) {
+                int pct = max == 0 ? 0 : (int) Math.round(c.getValue() / max * 100);
+                cats.append("<div class='bar-row'><span class='k'>").append(esc(c.getKey())).append("</span>")
+                        .append("<div class='track'><div class='fill' style='width:").append(pct)
+                        .append("%;background:").append(COLORS[i % COLORS.length]).append("'></div></div>")
+                        .append("<b>&#8377;").append(money(c.getValue())).append("</b></div>");
+                i++;
             }
-            if (cats.length() == 0) cats.append("<li>No data yet</li>");
+            if (cats.length() == 0) {
+                cats.append("<p class='muted'>No data yet. Add your first expense below.</p>");
+            }
 
+            List<Expense> all = dao.getAll();
             StringBuilder rows = new StringBuilder();
-            for (Expense e : dao.getAll()) {
+            for (Expense e : all) {
                 rows.append("<tr>")
                         .append("<td>").append(esc(e.getDate())).append("</td>")
                         .append("<td>").append(esc(e.getTitle())).append("</td>")
                         .append("<td><span class='tag'>").append(esc(e.getCategory())).append("</span></td>")
-                        .append("<td class='num'>&#8377;").append(String.format("%.2f", e.getAmount())).append("</td>")
+                        .append("<td class='num'>&#8377;").append(money(e.getAmount())).append("</td>")
                         .append("<td class='actions'>")
-                        .append("<a class='btn small' href='/edit?id=").append(e.getId()).append("'>Edit</a>")
-                        .append("<form method='post' action='/delete'>")
+                        .append("<a class='btn small ghost' href='/edit?id=").append(e.getId()).append("'>Edit</a>")
+                        .append("<form method='post' action='/delete' onsubmit='return confirm(\"Delete this expense?\")'>")
                         .append("<input type='hidden' name='id' value='").append(e.getId()).append("'>")
                         .append("<button class='btn small danger' type='submit'>Delete</button></form>")
                         .append("</td></tr>");
@@ -64,11 +81,12 @@ public class WebApp {
             }
 
             Map<String, String> vars = new HashMap<>();
-            vars.put("month", month);
-            vars.put("monthTotal", String.format("%.2f", dao.monthTotal(month)));
+            vars.put("month", monthName);
+            vars.put("monthTotal", money(dao.monthTotal(monthKey)));
+            vars.put("count", String.valueOf(all.size()));
             vars.put("categories", cats.toString());
             vars.put("rows", rows.toString());
-            vars.put("today", LocalDate.now().toString());
+            vars.put("today", now.toString());
 
             send(ex, 200, "text/html", render("index.html", vars));
         } catch (SQLException e) {
@@ -160,6 +178,10 @@ public class WebApp {
     }
 
     // ---------- Helpers ----------
+
+    private static String money(double v) {
+        return String.format(Locale.US, "%,.2f", v);
+    }
 
     private static void send(HttpExchange ex, int status, String type, String body) throws IOException {
         byte[] data = body.getBytes(StandardCharsets.UTF_8);
